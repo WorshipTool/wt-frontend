@@ -12,7 +12,7 @@ import { styled, SxProps } from '@mui/material'
 import NextLink from 'next/link'
 import { useRouter } from 'next/navigation'
 import { RouteLiteral } from 'nextjs-routes'
-import React, { ComponentProps, useEffect, useMemo } from 'react'
+import React, { ComponentProps, useMemo } from 'react'
 import { routesPaths } from '../../../routes'
 import { RoutesKeys, SmartAllParams } from '../../../routes/routes.types'
 
@@ -38,6 +38,9 @@ export type LinkProps<T extends RoutesKeys> = CommonProps<T> & {
 } & Omit<ComponentProps<typeof NextLink>, 'href'>
 
 const StyledLink = styled(NextLink)({})
+
+const isModifierClick = (e: React.MouseEvent) =>
+	e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
 
 export function Link<T extends RoutesKeys>(props: LinkProps<T>) {
 	const { aliases } = useSubdomainPathnameAlias()
@@ -86,40 +89,6 @@ export function Link<T extends RoutesKeys>(props: LinkProps<T>) {
 		standalone,
 	])
 
-	const [shiftOn, setShiftOn] = React.useState(false)
-
-	useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (
-				e.key === 'Control' ||
-				e.key === 'Shift' ||
-				e.key === 'Alt' ||
-				e.key === 'Meta'
-			) {
-				setShiftOn(true)
-			}
-		}
-
-		const handleKeyUp = (e: KeyboardEvent) => {
-			if (
-				e.key === 'Control' ||
-				e.key === 'Shift' ||
-				e.key === 'Alt' ||
-				e.key === 'Meta'
-			) {
-				setShiftOn(false)
-			}
-		}
-
-		document.addEventListener('keydown', handleKeyDown)
-		document.addEventListener('keyup', handleKeyUp)
-
-		return () => {
-			document.removeEventListener('keydown', handleKeyDown)
-			document.removeEventListener('keyup', handleKeyUp)
-		}
-	}, [])
-
 	const result = useOutsideBlockerLinkCheck(
 		{
 			to: (props as CommonLinkProps<T>).to,
@@ -129,8 +98,7 @@ export function Link<T extends RoutesKeys>(props: LinkProps<T>) {
 		props.external // Disable blocker for external links
 	)
 
-	const openingOnNew = shiftOn || props.newTab
-	const shouldBeBlocked = result !== false && !openingOnNew
+	const shouldBeBlocked = result !== false && !props.newTab
 	const message = result as LinkBlockerPopupData
 
 	const [popupOpen, setPopupOpen] = React.useState(false)
@@ -142,9 +110,30 @@ export function Link<T extends RoutesKeys>(props: LinkProps<T>) {
 		router.push(url as RouteLiteral)
 	}
 
-	return (props.onlyWithShift && !shiftOn) || props.disabled ? (
-		<>{props.children}</>
-	) : (
+	// A modifier-click (Ctrl/Cmd/Shift/Alt) means "open this somewhere else".
+	// It is read off the click itself. Every Link used to track the modifier
+	// keys with its own document listener and state, so one press of Cmd
+	// re-rendered every link on the page — and an `onlyWithShift` link swapped
+	// its whole subtree in and out. On a playlist with many songs that crashed
+	// the page with "Maximum update depth exceeded".
+	const openInNewTab = () => window.open(url, '_blank', 'noopener')
+
+	if (props.disabled) return <>{props.children}</>
+
+	if (props.onlyWithShift) {
+		return (
+			<Box
+				onClick={(e) => {
+					if (isModifierClick(e)) openInNewTab()
+				}}
+				sx={{ display: 'contents' }}
+			>
+				{props.children}
+			</Box>
+		)
+	}
+
+	return (
 		<>
 			{!shouldBeBlocked ? (
 				<StyledLink
@@ -170,7 +159,10 @@ export function Link<T extends RoutesKeys>(props: LinkProps<T>) {
 				// exactly the screens that happen to register a blocker, because each
 				// tab's `flex: 1` went with it.
 				<Box
-					onClick={() => setPopupOpen(true)}
+					onClick={(e) => {
+						if (isModifierClick(e)) openInNewTab()
+						else setPopupOpen(true)
+					}}
 					className={props.className}
 					sx={{ cursor: 'pointer', ...props.sx }}
 					style={{
