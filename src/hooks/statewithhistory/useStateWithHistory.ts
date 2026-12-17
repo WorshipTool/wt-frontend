@@ -116,7 +116,7 @@ export const useStateWithHistory: <T>(
 	 * This function clear the history and set last value as current
 	 */
 	const reset = useCallback(() => {
-		setHistory((prev) => [prev.at(-1)!])
+		setHistory((prev) => [prev[prev.length - 1]])
 		setPointer(0)
 	}, [])
 
