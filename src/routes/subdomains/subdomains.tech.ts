@@ -19,7 +19,7 @@ export const getSubdomains = (host?: string | null) => {
 
 	if (host && host.includes('.')) {
 		const parts = host.split('.')
-		const isLocal = parts.at(-1)?.includes('localhost')
+		const isLocal = parts[parts.length - 1]?.includes('localhost')
 
 		// Compare with FRONTEND_URL parts
 		const domainBaseLength = isLocal ? 1 : frontendParts.length

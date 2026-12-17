@@ -57,7 +57,7 @@ export default function SelectPlaylistMenu(props: SelectPlaylistMenuProps) {
 						key={p.guid}
 						guid={p.guid as PlaylistGuid}
 						title={p.title}
-						icon={<Typography>{p.title.at(0)?.toUpperCase()}</Typography>}
+						icon={<Typography>{p.title.charAt(0).toUpperCase()}</Typography>}
 						onClick={() => onPlaylistClick(p.guid as PlaylistGuid)}
 					/>
 				)
