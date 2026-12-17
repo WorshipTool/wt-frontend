@@ -8,10 +8,14 @@ import { useEffect, useState } from 'react'
  */
 export const useLocalStorage = <T = string>(key: string) => {
 	const get = (): T | undefined => {
-		if (typeof localStorage === 'undefined') return undefined
-		const raw = localStorage?.getItem(key)
-		if (!raw) return undefined
-		return JSON.parse(raw)
+		try {
+			// Merely accessing localStorage can throw when storage is blocked
+			const raw = localStorage.getItem(key)
+			if (!raw) return undefined
+			return JSON.parse(raw)
+		} catch {
+			return undefined
+		}
 	}
 
 	// Hook holds the current value
@@ -31,14 +35,21 @@ export const useLocalStorage = <T = string>(key: string) => {
 			return
 		}
 
-		const stringValue = JSON.stringify(value)
-		localStorage?.setItem(key, stringValue)
+		try {
+			localStorage.setItem(key, JSON.stringify(value))
+		} catch {
+			// Storage is blocked; keep the value in memory only
+		}
 
 		setValue(value)
 	}
 
 	const remove = () => {
-		localStorage?.removeItem(key)
+		try {
+			localStorage.removeItem(key)
+		} catch {
+			// Storage is blocked; nothing to remove
+		}
 	}
 
 	return {
