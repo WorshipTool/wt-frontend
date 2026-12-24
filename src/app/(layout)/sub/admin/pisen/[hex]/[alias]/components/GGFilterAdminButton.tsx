@@ -10,6 +10,7 @@ import { useState } from 'react'
 export default function GGFilterAdminButton() {
 	const [open, setOpen] = useState(false)
 	const t = useTranslations('admin.filter')
+	const tAdmin = useTranslations('admin')
 
 	const { enqueueSnackbar } = useSnackbar()
 	const { packGuid } = useInnerPack()
@@ -22,10 +23,15 @@ export default function GGFilterAdminButton() {
 	]
 
 	const onOptionClick = async (value: boolean | null) => {
-		if (value === null) {
-			await songManagementApi.setFilterStatusToAutoForPack(packGuid)
-		} else {
-			await songManagementApi.setFilterStatusForPack(packGuid, value)
+		try {
+			if (value === null) {
+				await songManagementApi.setFilterStatusToAutoForPack(packGuid)
+			} else {
+				await songManagementApi.setFilterStatusForPack(packGuid, value)
+			}
+		} catch (e) {
+			enqueueSnackbar(tAdmin('errorOccurred'), { variant: 'error' })
+			return
 		}
 		const label = OPTIONS.find((o) => o.value === value)?.label || ''
 		enqueueSnackbar(t('filterSetTo', { label }))
