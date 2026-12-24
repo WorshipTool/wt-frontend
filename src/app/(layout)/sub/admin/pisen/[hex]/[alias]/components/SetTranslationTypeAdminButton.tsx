@@ -27,10 +27,15 @@ export default function SetTranslationTypeAdminButton() {
 	]
 
 	const onOptionClick = async (value: PackTranslationType) => {
-		await songManagementApi.setTranslationType({
-			packGuid: packGuid,
-			translationType: value,
-		})
+		try {
+			await songManagementApi.setTranslationType({
+				packGuid: packGuid,
+				translationType: value,
+			})
+		} catch {
+			enqueueSnackbar(t('errorOccurred'), { variant: 'error' })
+			return
+		}
 		const label = OPTIONS.find((o) => o.value === value)?.label || ''
 		enqueueSnackbar(t('translationType.setTo', { type: label }))
 		setOpen(false)
