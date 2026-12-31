@@ -3,7 +3,10 @@ import { Box, CircularProgress } from '@/common/ui'
 import { PlaylistGuid } from '@/interfaces/playlist/playlist.types'
 import { BasicVariantPack } from '@/types/song'
 import { CheckCircle, PlaylistAdd } from '@mui/icons-material'
-import React, { useCallback, useEffect } from 'react'
+import { isAxiosError } from 'axios'
+import { useTranslations } from 'next-intl'
+import { useSnackbar } from 'notistack'
+import React, { useEffect } from 'react'
 import usePlaylistsGeneral from '../../../../../../../../hooks/playlist/usePlaylistsGeneral'
 
 interface PlaylistMenuItemProps {
@@ -22,6 +25,8 @@ export default function AddToPlaylistMenuItem({
 		removeVariantFromPlaylist: removeFromPlaylist,
 	} = usePlaylistsGeneral()
 	const { isVariantInPlaylist } = usePlaylistsGeneral()
+	const { enqueueSnackbar } = useSnackbar()
+	const tErrors = useTranslations('errors')
 
 	const [loading, setLoading] = React.useState(true)
 	const [isInPlaylist, setIsInPlaylist] = React.useState<boolean>(false)
@@ -39,49 +44,33 @@ export default function AddToPlaylistMenuItem({
 		}
 	}, [variant])
 
-	const addVariantToPlaylist = useCallback(
-		(playlistGuid: PlaylistGuid) => {
-			setLoading(true)
+	const onClick = async () => {
+		if (loading) return
+		setLoading(true)
 
-			try {
-				addToPlaylist(variant.packGuid, playlistGuid).then(async (result) => {
-					await reloadPlaylists()
-					setLoading(false)
-				})
-			} catch (e) {
-				console.log(e)
+		try {
+			if (isInPlaylist) await removeFromPlaylist(variant.packGuid, playlistGuid)
+			else await addToPlaylist(variant.packGuid, playlistGuid)
+		} catch (e) {
+			// 404 on removal = the song is already out of the playlist, so the
+			// reload below is all that is needed
+			const alreadyRemoved =
+				isInPlaylist && isAxiosError(e) && e.response?.status === 404
+			if (!alreadyRemoved) {
+				console.error(e)
+				enqueueSnackbar(tErrors('serverError'), { variant: 'error' })
 			}
-		},
-		[variant.packGuid, playlistGuid]
-	)
+		}
 
-	const removeVariantFromPlaylist = useCallback(
-		(playlistGuid: PlaylistGuid) => {
-			setLoading(true)
+		try {
+			await reloadPlaylists()
+		} catch (e) {
+			console.error(e)
+		} finally {
+			setLoading(false)
+		}
+	}
 
-			try {
-				removeFromPlaylist(variant.packGuid, playlistGuid).then(
-					async (result) => {
-						await reloadPlaylists()
-						setLoading(false)
-					}
-				)
-			} catch (e) {
-				console.log(e)
-			}
-		},
-		[variant.packGuid, playlistGuid]
-	)
-
-	const onClick = useCallback(() => {
-		if (!isInPlaylist) addVariantToPlaylist(playlistGuid)
-		else removeVariantFromPlaylist(playlistGuid)
-	}, [
-		isInPlaylist,
-		playlistGuid,
-		addVariantToPlaylist,
-		removeVariantFromPlaylist,
-	])
 	return (
 		<PlaylistMenuItem
 			guid={playlistGuid}
