@@ -20,18 +20,25 @@ export default function ShareButton() {
 
 	const onShare = async () => {
 		await save()
-		if (navigator.share) {
-			navigator
-				.share({
-					title: title + ' - Playlist',
-					url: url,
-				})
-				.then(() => {})
-				.catch(console.error)
-		}
-		navigator.clipboard.writeText(url)
 
-		enqueueSnackbar(t('linkCopiedToClipboard'), {})
+		// Same flow as PlaylistMobile: the native share sheet when there is one,
+		// the clipboard only otherwise. Doing both made `clipboard.writeText`
+		// reject while the sheet was open and still said "link copied".
+		if (navigator.share) {
+			try {
+				await navigator.share({ title: title + ' - Playlist', url })
+			} catch {
+				// the user dismissed the share sheet — nothing to report
+			}
+			return
+		}
+
+		try {
+			await navigator.clipboard.writeText(url)
+			enqueueSnackbar(t('linkCopiedToClipboard'), {})
+		} catch (e) {
+			console.error('Unable to copy to clipboard', e)
+		}
 	}
 
 	return isSmall ? (
