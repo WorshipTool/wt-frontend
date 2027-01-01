@@ -35,53 +35,31 @@ export default function AddToPlaylistMenuItem({
 	useEffect(() => {
 		if (variant) {
 			setLoading(true)
-			reloadPlaylists().then(() => setLoading(false))
+			reloadPlaylists()
+				.catch(console.error)
+				.finally(() => setLoading(false))
 		}
 	}, [variant])
 
-	const addVariantToPlaylist = useCallback(
-		(playlistGuid: PlaylistGuid) => {
-			setLoading(true)
+	const onClick = useCallback(async () => {
+		if (loading) return
+		setLoading(true)
+		try {
+			if (!isInPlaylist) await addToPlaylist(variant.packGuid, playlistGuid)
+			else await removeFromPlaylist(variant.packGuid, playlistGuid)
+		} catch (e) {
+			console.error(e)
+		}
+		try {
+			// Always re-read the real state, also after a failed request
+			await reloadPlaylists()
+		} catch (e) {
+			console.error(e)
+		} finally {
+			setLoading(false)
+		}
+	}, [loading, isInPlaylist, variant.packGuid, playlistGuid])
 
-			try {
-				addToPlaylist(variant.packGuid, playlistGuid).then(async (result) => {
-					await reloadPlaylists()
-					setLoading(false)
-				})
-			} catch (e) {
-				console.log(e)
-			}
-		},
-		[variant.packGuid, playlistGuid]
-	)
-
-	const removeVariantFromPlaylist = useCallback(
-		(playlistGuid: PlaylistGuid) => {
-			setLoading(true)
-
-			try {
-				removeFromPlaylist(variant.packGuid, playlistGuid).then(
-					async (result) => {
-						await reloadPlaylists()
-						setLoading(false)
-					}
-				)
-			} catch (e) {
-				console.log(e)
-			}
-		},
-		[variant.packGuid, playlistGuid]
-	)
-
-	const onClick = useCallback(() => {
-		if (!isInPlaylist) addVariantToPlaylist(playlistGuid)
-		else removeVariantFromPlaylist(playlistGuid)
-	}, [
-		isInPlaylist,
-		playlistGuid,
-		addVariantToPlaylist,
-		removeVariantFromPlaylist,
-	])
 	return (
 		<PlaylistMenuItem
 			guid={playlistGuid}
