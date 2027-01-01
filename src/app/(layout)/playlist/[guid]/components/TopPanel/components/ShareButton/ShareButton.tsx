@@ -20,18 +20,26 @@ export default function ShareButton() {
 
 	const onShare = async () => {
 		await save()
+		// Native share sheet when there is one; only fall back to the clipboard
+		// otherwise. The clipboard write rejects once the share sheet takes focus.
 		if (navigator.share) {
-			navigator
-				.share({
+			try {
+				await navigator.share({
 					title: title + ' - Playlist',
 					url: url,
 				})
-				.then(() => {})
-				.catch(console.error)
+			} catch {
+				// the user dismissed the share sheet — nothing to report
+			}
+			return
 		}
-		navigator.clipboard.writeText(url)
 
-		enqueueSnackbar(t('linkCopiedToClipboard'), {})
+		try {
+			await navigator.clipboard?.writeText(url)
+			enqueueSnackbar(t('linkCopiedToClipboard'), {})
+		} catch {
+			// clipboard blocked — stay quiet
+		}
 	}
 
 	return isSmall ? (
