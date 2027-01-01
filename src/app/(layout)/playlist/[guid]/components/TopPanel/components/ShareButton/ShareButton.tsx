@@ -13,6 +13,7 @@ export default function ShareButton() {
 	const { guid, title, save } = useInnerPlaylist()
 	const url = useMemo(() => getRouteUrlWithParams('playlist', { guid }), [guid])
 	const t = useTranslations('playlist')
+	const tErrors = useTranslations('errors')
 
 	const { enqueueSnackbar } = useSnackbar()
 
@@ -21,16 +22,19 @@ export default function ShareButton() {
 	const onShare = async () => {
 		await save()
 
-		// Same flow as PlaylistMobile: the native share sheet when there is one,
-		// the clipboard only otherwise. Doing both made `clipboard.writeText`
-		// reject while the sheet was open and still said "link copied".
+		// The share sheet when there is one, the clipboard only otherwise. Doing
+		// both made `clipboard.writeText` reject while the sheet was open and still
+		// said "link copied".
 		if (navigator.share) {
 			try {
 				await navigator.share({ title: title + ' - Playlist', url })
-			} catch {
+				return
+			} catch (e) {
 				// the user dismissed the share sheet — nothing to report
+				if (e instanceof Error && e.name === 'AbortError') return
+				// the browser refused to open it (Safari does when `save` took too
+				// long after the click) — try the clipboard instead
 			}
-			return
 		}
 
 		try {
@@ -38,6 +42,7 @@ export default function ShareButton() {
 			enqueueSnackbar(t('linkCopiedToClipboard'), {})
 		} catch (e) {
 			console.error('Unable to copy to clipboard', e)
+			enqueueSnackbar(tErrors('serverError'), { variant: 'error' })
 		}
 	}
 
