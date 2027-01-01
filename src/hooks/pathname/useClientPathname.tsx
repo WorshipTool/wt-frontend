@@ -18,7 +18,9 @@ export const useClientPathname = (): string => {
 	const _pathname = usePathname()
 
 	const hostname = useClientHostname()
-	const subdomains = getSubdomains(hostname)
+	// Until the hostname is known (server render and first client render),
+	// do not read window.location, otherwise hydration mismatches.
+	const subdomain = hostname ? getSubdomains(hostname).join('.') : ''
 
 	const pathname = useMemo(() => {
 		const subdomainsPrefixPathname = cookies.get(
@@ -31,7 +33,6 @@ export const useClientPathname = (): string => {
 
 		let appliedAliases = pathname
 		let found = false
-		const subdomain = subdomains.join('.')
 		for (const alias of aliases) {
 			if (subdomain === alias.subdomain) {
 				appliedAliases = alias.pathname + appliedAliases
@@ -53,7 +54,7 @@ export const useClientPathname = (): string => {
 		}
 
 		return cutPathname(appliedAliases)
-	}, [aliases, _pathname, subdomains])
+	}, [aliases, _pathname, subdomain, cookies])
 
 	return pathname
 }
